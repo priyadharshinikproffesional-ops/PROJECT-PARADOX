@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROJECT PARADOX — Counterfactual Debugging Laboratory</title>
+  <meta name="description" content="AI-powered system failure investigation and counterfactual debugging platform. Railway reservation race condition simulator with DSA visualization.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@600;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="intro.css">
+</head>
+<body>
+
+<div class="cosmos-bg" aria-hidden="true">
+  <div class="nebula n1"></div>
+  <div class="nebula n2"></div>
+  <div class="nebula n3"></div>
+  <div class="grid-field"></div>
+  <div class="scan-line"></div>
+</div>
+
+<!-- ═══════════════════════════════ CINEMATIC OPENING OVERLAY ═══════════ -->
+<div id="intro-overlay" role="dialog" aria-modal="true" aria-label="Project Paradox Opening Sequence">
+  <canvas id="intro-canvas"></canvas>
+
+  <div id="intro-controls-top">
+    <button class="intro-control-btn" id="intro-sound" title="Toggle Synthesized Audio" aria-label="Toggle Audio">
+      <span>🔇</span> AUDIO: OFF
+    </button>
+    <button class="intro-control-btn" id="intro-skip" title="Skip directly to simulator" aria-label="Skip Introduction">
+      SKIP INTRO ⏭
+    </button>
+  </div>
+
+  <div id="intro-text-layer" aria-live="polite">
+    <div class="intro-scene-label" id="intro-label">SYSTEM INITIALIZING</div>
+    <div class="intro-status" id="intro-status-text">PARADOX EXPRESS #101 · DISTRIBUTED RESERVATION BUS BOOTING</div>
+    <div class="intro-violation" id="intro-violation"></div>
+    <div class="intro-counterfactual" id="intro-counterfact"></div>
+  </div>
+
+  <div id="intro-title-block">
+    <div class="intro-paradox-symbol" aria-hidden="true">
+      <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <filter id="pdx-glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="4" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <linearGradient id="pdx-cyan" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="#0080ff" stop-opacity="0.25"/>
+          </linearGradient>
+          <linearGradient id="pdx-purple" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#ff3366" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="#9b59ff" stop-opacity="0.25"/>
+          </linearGradient>
+        </defs>
+        <!-- Upper cone (Counterfactual / Future) -->
+        <polygon points="60,54 22,12 98,12" fill="url(#pdx-cyan)" stroke="#00f0ff" stroke-width="2.2" filter="url(#pdx-glow)"/>
+        <line x1="38" y1="26" x2="82" y2="26" stroke="#00f0ff" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.7"/>
+        <!-- Lower cone (Original / Past) -->
+        <polygon points="60,66 22,108 98,108" fill="url(#pdx-purple)" stroke="#9b59ff" stroke-width="2.2" filter="url(#pdx-glow)"/>
+        <line x1="38" y1="94" x2="82" y2="94" stroke="#ff3366" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.7"/>
+        <!-- Central event node / Singularity -->
+        <circle cx="60" cy="60" r="4.5" fill="#ffffff" filter="url(#pdx-glow)"/>
+        <circle cx="60" cy="60" r="9" stroke="#00f0ff" stroke-width="1.2" opacity="0.6"/>
+      </svg>
+    </div>
+    <div class="intro-eyebrow">COUNTERFACTUAL SYSTEM SIMULATOR</div>
+    <h1 class="intro-main-title">PROJECT PARADOX</h1>
+    <p class="intro-tagline">THE PAST IS FIXED. <span>THE OUTCOME IS NOT.</span></p>
+    <button id="intro-enter" class="intro-enter-btn">ENTER THE LAB</button>
+  </div>
+</div>
+
+<div id="app">
+
+  <!-- ═══════════════════════════════ HEADER ══════════════════════════════ -->
+  <header class="app-header">
+    <div class="header-brand">
+      <div class="brand-orb" aria-hidden="true"><span class="orb-ring"></span><span class="orb-core"></span></div>
+      <div>
+        <h1 class="brand-name">PROJECT PARADOX</h1>
+        <p class="brand-tagline">Counterfactual Debugging Laboratory</p>
+      </div>
+    </div>
+
+    <nav class="header-status">
+      <div class="status-chip" id="chip-branch">
+        <span class="chip-dot" id="branch-dot"></span>
+        <span id="chip-branch-text">T-0 · FAULTY</span>
+      </div>
+      <div class="status-chip" id="chip-clock">
+        <span class="chip-label">T+</span>
+        <span id="chip-time">0ms</span>
+      </div>
+      <div class="status-chip" id="chip-invariant">
+        <span class="chip-dot red-dot"></span>
+        <span id="chip-inv-text">INVARIANT VIOLATION</span>
+      </div>
+      <div class="status-chip" id="chip-ai">
+        <span class="chip-dot green-dot"></span>
+        <span id="chip-ai-text">AI: LOCAL RULE-BASED</span>
+      </div>
+    </nav>
+
+    <div class="header-actions">
+      <button class="mode-btn" id="btn-shortcuts" title="Keyboard Shortcuts Guide">⌨ KEYS</button>
+      <button class="mode-btn" id="btn-replay-intro" title="Replay Opening Sequence">⟲ INTRO</button>
+      <button class="mode-btn active" id="btn-mode-lab" title="Free Exploration Mode">LAB</button>
+      <button class="mode-btn" id="btn-mode-present" title="Guided Presentation Mode">▶ DEMO</button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════ PRESENTATION BANNER ═════════════════ -->
+  <div class="presentation-bar hidden" id="presentation-bar">
+    <div class="pres-info">
+      <span class="pres-step-num" id="pres-step-num">STEP 1 / 16</span>
+      <span class="pres-title" id="pres-title">THE SCENARIO</span>
+    </div>
+    <p class="pres-desc" id="pres-desc">Loading...</p>
+    <div class="pres-controls">
+      <button class="pres-btn" id="pres-prev">◀ PREV</button>
+      <button class="pres-btn pres-next-btn" id="pres-next">NEXT ▶</button>
+      <button class="pres-exit-btn" id="pres-exit">EXIT DEMO</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════ MAIN GRID ════════════════════════════ -->
+  <main class="main-grid">
+
+    <!-- ── LEFT PANEL: Playback Controls + Timeline Log ── -->
+    <aside class="panel panel-left">
+
+      <!-- Playback Controls -->
+      <section class="section-block controls-block">
+        <h2 class="section-title">TIME CONTROLS</h2>
+        <div class="timeline-identity">
+          <span class="tl-badge" id="tl-badge">TIMELINE T-0</span>
+          <span class="tl-mode" id="tl-mode">Unsynchronized TOCTOU</span>
+        </div>
+
+        <div class="playback-row">
+          <button class="ctrl-btn" id="ctrl-rewind" title="Rewind to start">⏮</button>
+          <button class="ctrl-btn" id="ctrl-prev"   title="Previous event">◀</button>
+          <button class="ctrl-btn ctrl-play" id="ctrl-play" title="Play / Pause">▶</button>
+          <button class="ctrl-btn" id="ctrl-next"   title="Next event">▶</button>
+          <button class="ctrl-btn" id="ctrl-end"    title="Jump to end">⏭</button>
+        </div>
+
+        <div class="speed-row">
+          <span class="speed-label">SPEED</span>
+          <input type="range" id="speed-slider" min="1" max="5" value="2" class="speed-slider">
+          <span class="speed-val" id="speed-val">1×</span>
+        </div>
+
+        <div class="progress-bar-wrap">
+          <div class="progress-track">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <div class="progress-labels">
+            <span>EVT 0</span>
+            <span id="progress-label">0 / 0</span>
+          </div>
+        </div>
+
+        <div class="branch-switcher">
+          <button class="branch-btn active" id="btn-t0">T-0 ORIGINAL</button>
+          <button class="branch-btn" id="btn-t1">T-1 CORRECTED</button>
+          <button class="branch-btn fork-btn" id="btn-fork" title="Fork from current step into counterfactual branch">⑂ FORK HERE</button>
+        </div>
+      </section>
+
+      <!-- Event Log -->
+      <section class="section-block log-block">
+        <h2 class="section-title">EVENT LOG</h2>
+        <div class="event-log" id="event-log">
+          <div class="log-placeholder">Reset or play to begin simulation.</div>
+        </div>
+      </section>
+
+    </aside>
+
+    <!-- ── CENTER PANEL: Cinematic Simulation Stage ── -->
+    <section class="panel panel-center">
+
+      <!-- Cinematic Stage -->
+      <div class="stage" id="stage">
+        <div class="stage-header">
+          <span class="stage-train-name">PARADOX EXPRESS #101</span>
+          <span class="stage-coach">COACH ALPHA · SEAT 12A</span>
+        </div>
+
+        <!-- Accessible Passenger Configuration Panel -->
+        <div class="passenger-config" id="passenger-config" role="region" aria-label="Simulation Passenger Configuration">
+          <span class="passenger-config-label">PASSENGERS:</span>
+          <div class="passenger-input-group">
+            <label class="passenger-label" for="input-passenger-1">Customer 1</label>
+            <input type="text" id="input-passenger-1" class="passenger-input alice-input" value="Alice" maxlength="14" aria-label="Customer 1 name">
+          </div>
+          <div class="passenger-input-group">
+            <label class="passenger-label" for="input-passenger-2">Customer 2</label>
+            <input type="text" id="input-passenger-2" class="passenger-input bob-input" value="Bob" maxlength="14" aria-label="Customer 2 name">
+          </div>
+          <button id="btn-apply-passengers" class="passenger-apply-btn" title="Apply passenger names and rerun simulation">APPLY NAMES</button>
+          <span class="passenger-note">Simulates concurrent booking attempts on Seat 12A</span>
+        </div>
+
+        <!-- The main simulation visual -->
+        <div class="sim-world">
+
+          <!-- Services layer -->
+          <div class="services-row">
+            <div class="svc-node" id="svc-db">
+              <div class="svc-icon">⬡</div>
+              <div class="svc-label">INVENTORY DB</div>
+              <div class="svc-status-ring" id="ring-db"></div>
+            </div>
+            <div class="svc-node" id="svc-lock">
+              <div class="svc-icon" id="lock-icon-text">🔓</div>
+              <div class="svc-label">LOCK MANAGER</div>
+              <div class="svc-status-ring" id="ring-lock"></div>
+            </div>
+            <div class="svc-node" id="svc-api">
+              <div class="svc-icon">⬡</div>
+              <div class="svc-label">API GATEWAY</div>
+              <div class="svc-status-ring" id="ring-api"></div>
+            </div>
+            <div class="svc-node" id="svc-pay">
+              <div class="svc-icon">⬡</div>
+              <div class="svc-label">PAYMENT GW</div>
+              <div class="svc-status-ring" id="ring-pay"></div>
+            </div>
+            <div class="svc-node" id="svc-res">
+              <div class="svc-icon">⬡</div>
+              <div class="svc-label">RESERVATION</div>
+              <div class="svc-status-ring" id="ring-res"></div>
+            </div>
+            <div class="svc-node" id="svc-watch">
+              <div class="svc-icon">⬡</div>
+              <div class="svc-label">WATCHDOG</div>
+              <div class="svc-status-ring" id="ring-watch"></div>
+            </div>
+          </div>
+
+          <!-- Seat + Actors row -->
+          <div class="seat-actors-row">
+
+            <!-- Customer 1 (Alice) -->
+            <div class="actor-pod" id="pod-alice">
+              <div class="actor-avatar alice-avatar" id="avatar-alice">A</div>
+              <div class="actor-name" id="name-alice">Alice</div>
+              <div class="actor-status" id="alice-status">Standby</div>
+              <div class="actor-ticket hidden" id="alice-ticket">
+                <span class="ticket-icon">🎫</span>
+                <span class="ticket-id" id="ticket-alice-id">TKT-ALICE-12A</span>
+              </div>
+            </div>
+
+            <!-- Request particles container -->
+            <div class="particles-canvas" id="particles-canvas" aria-hidden="true"></div>
+
+            <!-- Seat 12A -->
+            <div class="seat-centerpiece" id="seat-center">
+              <div class="seat-glow-ring" id="seat-ring"></div>
+              <div class="seat-body" id="seat-body">
+                <div class="seat-code">12A</div>
+                <div class="seat-state-label" id="seat-state">AVAILABLE</div>
+              </div>
+              <div class="seat-lock-badge" id="seat-lock-badge">🔒 LOCKED</div>
+            </div>
+
+            <!-- Customer 2 (Bob) -->
+            <div class="actor-pod" id="pod-bob">
+              <div class="actor-avatar bob-avatar" id="avatar-bob">B</div>
+              <div class="actor-name" id="name-bob">Bob</div>
+              <div class="actor-status" id="bob-status">Standby</div>
+              <div class="actor-ticket hidden" id="bob-ticket">
+                <span class="ticket-icon">🎫</span>
+                <span class="ticket-id" id="ticket-bob-id">TKT-BOB-12A</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Failure / success overlay -->
+          <div class="outcome-overlay hidden" id="outcome-overlay">
+            <div class="outcome-content" id="outcome-content">
+              <div class="outcome-icon" id="outcome-icon">💥</div>
+              <div class="outcome-headline" id="outcome-headline">DOUBLE BOOKING DETECTED</div>
+              <div class="outcome-detail" id="outcome-detail">SINGLE_TICKET_HOLD_INVARIANT violated. Seat 12A allocated to both Alice and Bob.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Current Event Spotlight -->
+        <div class="event-spotlight" id="event-spotlight">
+          <div class="spotlight-label">CURRENT EVENT</div>
+          <div class="spotlight-event-id" id="spotlight-id">—</div>
+          <div class="spotlight-action" id="spotlight-action">Waiting…</div>
+          <div class="spotlight-detail" id="spotlight-detail"></div>
+        </div>
+      </div>
+
+      <!-- ── DAG Visualization ── -->
+      <div class="dag-section">
+        <div class="dag-header">
+          <h2 class="section-title">DIRECTED EVENT GRAPH</h2>
+          <div class="dag-algo-tabs" role="tablist">
+            <button class="algo-tab active" data-algo="bfs" role="tab" aria-selected="true">BFS</button>
+            <button class="algo-tab" data-algo="dfs" role="tab">DFS</button>
+            <button class="algo-tab" data-algo="topo" role="tab">TOPO SORT</button>
+            <button class="algo-tab" data-algo="heap" role="tab">MIN-HEAP</button>
+            <button class="algo-tab" data-algo="lookup" role="tab">LOOKUP</button>
+          </div>
+          <button class="algo-run-btn" id="btn-run-algo">RUN ▶</button>
+        </div>
+
+        <div class="dag-canvas-wrap">
+          <svg id="dag-svg" aria-label="Directed event causality graph"></svg>
+        </div>
+
+        <!-- Algorithm output panel -->
+        <div class="algo-output" id="algo-output">
+          <div class="algo-output-title" id="algo-output-title">SELECT A NODE AND CLICK RUN</div>
+          <div class="algo-output-body" id="algo-output-body">
+            <div class="algo-placeholder">Click a graph node, choose an algorithm above, then press RUN.</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ── RIGHT PANEL: Comparison + AI Investigation ── -->
+    <aside class="panel panel-right">
+
+      <!-- Timeline Comparison -->
+      <section class="section-block compare-block">
+        <h2 class="section-title">TIMELINE DIFF: T-0 vs T-1</h2>
+        <div class="compare-grid">
+          <div class="compare-col col-faulty" id="cmp-faulty">
+            <div class="cmp-header"><span class="cmp-badge cmp-red">T-0 ORIGINAL</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Outcome</span><span class="cmp-v red-text" id="cmp-t0-outcome">DOUBLE BOOKED</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Holders</span><span class="cmp-v" id="cmp-t0-holders">Alice & Bob</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Violations</span><span class="cmp-v red-text" id="cmp-t0-viols">1 CRITICAL</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Events</span><span class="cmp-v" id="cmp-t0-evts">8</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Charged</span><span class="cmp-v" id="cmp-t0-charged">$150 (1 seat)</span></div>
+          </div>
+          <div class="compare-divider" aria-hidden="true">⚡</div>
+          <div class="compare-col col-corrected" id="cmp-corrected">
+            <div class="cmp-header"><span class="cmp-badge cmp-green">T-1 MUTEX</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Outcome</span><span class="cmp-v green-text" id="cmp-t1-outcome">SAFE BOOKING</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Holders</span><span class="cmp-v" id="cmp-t1-holders">Alice only</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Violations</span><span class="cmp-v green-text" id="cmp-t1-viols">0</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Events</span><span class="cmp-v" id="cmp-t1-evts">10</span></div>
+            <div class="cmp-stat"><span class="cmp-k">Charged</span><span class="cmp-v" id="cmp-t1-charged">$75 (correct)</span></div>
+          </div>
+        </div>
+        <div class="cmp-diff-note" id="cmp-diff-note">
+          Fix: Atomic mutex on Seat 12A eliminates 90ms TOCTOU race window → violations 1→0
+        </div>
+
+        <!-- Divergence event inspector -->
+        <div class="divergence-inspector" id="divergence-inspector">
+          <div class="di-label">🔍 INSPECT DIVERGENCE EVENTS</div>
+          <div class="di-events" id="di-events">EVT-002 · EVT-003 · EVT-006 · EVT-007</div>
+          <div class="di-detail" id="di-detail">Click an event ID to inspect its payload</div>
+        </div>
+      </section>
+
+      <!-- AI Investigator -->
+      <section class="section-block investigator-block">
+        <h2 class="section-title">
+          AI INVESTIGATOR
+          <span class="rule-badge">LOCAL RULE-BASED · NO API KEY NEEDED</span>
+        </h2>
+
+        <!-- Phase pipeline -->
+        <div class="inv-pipeline" id="inv-pipeline">
+          <div class="inv-phase" data-phase="1"><span class="ph-num">1</span><span class="ph-label">TRACE DEPS</span></div>
+          <div class="inv-phase-arrow">→</div>
+          <div class="inv-phase" data-phase="2"><span class="ph-num">2</span><span class="ph-label">COLLECT EVIDENCE</span></div>
+          <div class="inv-phase-arrow">→</div>
+          <div class="inv-phase" data-phase="3"><span class="ph-num">3</span><span class="ph-label">ROOT CAUSE</span></div>
+          <div class="inv-phase-arrow">→</div>
+          <div class="inv-phase" data-phase="4"><span class="ph-num">4</span><span class="ph-label">PROPOSE FIX</span></div>
+          <div class="inv-phase-arrow">→</div>
+          <div class="inv-phase" data-phase="5"><span class="ph-num">5</span><span class="ph-label">TEST FIX</span></div>
+          <div class="inv-phase-arrow">→</div>
+          <div class="inv-phase" data-phase="6"><span class="ph-num">6</span><span class="ph-label">REPORT</span></div>
+        </div>
+
+        <!-- Terminal -->
+        <div class="inv-terminal" id="inv-terminal">
+          <div class="term-bar">
+            <span class="term-dots"><span></span><span></span><span></span></span>
+            <span class="term-name">PARADOX_HEURISTIC_ENGINE v2.0 · DETERMINISTIC · NO API KEY REQUIRED</span>
+          </div>
+          <div class="term-body" id="term-body">
+            <div class="term-line dim">▸ Engine ready. Click START INVESTIGATION.</div>
+          </div>
+        </div>
+
+        <!-- Investigation controls -->
+        <div class="inv-controls">
+          <button class="inv-btn inv-start" id="btn-inv-start">START INVESTIGATION</button>
+          <button class="inv-btn inv-step" id="btn-inv-step" disabled>NEXT PHASE ▶</button>
+          <button class="inv-btn inv-auto" id="btn-inv-auto">AUTO-RUN ALL</button>
+        </div>
+
+        <!-- Current phase evidence card -->
+        <div class="evidence-card hidden" id="evidence-card">
+          <div class="ev-phase-title" id="ev-phase-title">PHASE 1: TRACE DEPENDENCIES</div>
+          <div class="ev-evidence" id="ev-evidence"></div>
+          <div class="ev-conclusion" id="ev-conclusion"></div>
+        </div>
+      </section>
+
+    </aside>
+  </main>
+
+  <!-- ═══════════════════════════════ ERROR TOAST ══════════════════════════ -->
+  <div class="error-toast hidden" id="error-toast">
+    <span class="toast-icon">⚠</span>
+    <span id="toast-msg">An error occurred.</span>
+    <button class="toast-close" id="toast-close">✕</button>
+  </div>
+
+  <!-- ═══════════════════════════════ KEYBOARD SHORTCUTS MODAL ═══════════ -->
+  <div class="modal-backdrop hidden" id="shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">LABORATORY SHORTCUTS</h3>
+        <button class="modal-close" id="shortcuts-close" aria-label="Close dialog">✕</button>
+      </div>
+      <table class="shortcuts-table">
+        <tbody>
+          <tr><td><kbd>Space</kbd></td><td>Play / Pause Simulation</td></tr>
+          <tr><td><kbd>→</kbd> or <kbd>N</kbd></td><td>Step Forward (Next Event)</td></tr>
+          <tr><td><kbd>←</kbd> or <kbd>P</kbd></td><td>Step Backward (Previous Event)</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Rewind Simulation to Step 0</td></tr>
+          <tr><td><kbd>I</kbd></td><td>AI Investigation Phase Step</td></tr>
+          <tr><td><kbd>1</kbd></td><td>Switch to Timeline T-0 (Original / Faulty)</td></tr>
+          <tr><td><kbd>2</kbd></td><td>Switch to Timeline T-1 (Counterfactual / Mutex)</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close Modals & Dismiss Alerts</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- #app -->
+
+<!-- Replay Intro Floating Trigger -->
+<button id="replay-intro-btn" title="Replay Opening Sequence" style="display:none;">⟲ INTRO</button>
+
+<script src="intro.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
